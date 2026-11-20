@@ -1,7 +1,83 @@
 <script setup lang="ts">
-import { arrow } from "~/assets/images";
+import { arrows } from "~/assets/images";
 
+interface Companion {
+    name: string;
+    id: string;
+}
+
+const saves = useSaves();
 const theme = useTheme();
+
+const arrow = arrows[randomInt(0, 3)];
+const companions = ref([] as Array<Companion>);
+const companionNumber = ref(0);
+
+const swap = (a: number, b: number) => {
+    if (b < 0) {
+        b = 7;
+    } else if (b >= 8) {
+        b = 0;
+    }
+
+    const swapArray = (base: number, size: number) => {
+        const aData = readData(saves, "u8", base + size * a, size) as Uint8Array<ArrayBuffer>;
+        const bData = readData(saves, "u8", base + size * b, size) as Uint8Array<ArrayBuffer>;
+
+        writeDataArray(saves, base + size * a, bData);
+        writeDataArray(saves, base + size * b, aData);
+    };
+
+    swapArray(offsets.companionName, offsets.companionOffset);
+    swapArray(0x11c8, offsets.companionSymbolOffset);
+};
+
+const clear = (idx: number) => {
+    writeData(saves, "u8", offsets.companionName + offsets.companionOffset * idx, 0, offsets.companionOffset);
+    writeData(saves, "u8", 0x11c8 + offsets.companionSymbolOffset * idx, 0, offsets.companionSymbolOffset);
+};
+
+const clearAll = () => {
+    writeData(saves, "u8", offsets.companionName, 0, offsets.companionOffset * 8);
+    writeData(saves, "u8", 0x11c8, 0, offsets.companionSymbolOffset * 8);
+    writeData(saves, "u8", offsets.companionAmount, 0);
+};
+
+const checkInput = (event: KeyboardEvent) => {
+    if (!/[\d]/.test(event.key) && !["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)) {
+        event.preventDefault();
+    }
+};
+
+const updateCompanionNumber = () => {
+    if ((companionNumber as unknown as string) === "") {
+        return;
+    }
+    companionNumber.value = clamp(companionNumber.value, 0, 8);
+    writeData(saves, "u8", offsets.companionAmount, companionNumber.value);
+};
+
+watch(
+    saves.get,
+    () => {
+        let newCompanions = [];
+        for (let i = 0; i < 8; i++) {
+            const tempNameBuffer = readData(
+                saves,
+                "u8",
+                offsets.companionName + offsets.companionOffset * i,
+                24,
+            ) as Uint8Array;
+            const nameBuffer = tempNameBuffer.subarray(0, tempNameBuffer.indexOf(0x00));
+            const name = new TextDecoder().decode(nameBuffer);
+            const id = readData(saves, "u32", offsets.companionID + offsets.companionOffset * i) as number;
+            newCompanions.push({ name: name === "" ? "<none>" : name, id: id === 0 ? "<none>" : id.toString() });
+        }
+        companions.value = newCompanions;
+        companionNumber.value = readData(saves, "u8", offsets.companionAmount) as number;
+    },
+    { deep: true, immediate: true },
+);
 </script>
 
 <template>
@@ -11,9 +87,9 @@ const theme = useTheme();
         <div>ID</div>
         <template v-for="(companion, idx) in companions" :key="idx">
             <div class="inner companion-buttons">
-                <img class="up" :src="arrowImg" alt="Up" @dragstart.prevent @click="swap(idx, idx - 1)" />
-                <span @click="clearIndex(idx)">x</span>
-                <img class="down" :src="arrowImg" alt="Down" @dragstart.prevent @click="swap(idx, idx + 1)" />
+                <img class="up" :src="arrow" alt="Up" @dragstart.prevent @click="swap(idx, idx - 1)" />
+                <span @click="clear(idx)">x</span>
+                <img class="down" :src="arrow" alt="Down" @dragstart.prevent @click="swap(idx, idx + 1)" />
             </div>
             <div class="inner">{{ companion.name }}</div>
             <div class="inner">{{ companion.id }}</div>
@@ -23,7 +99,7 @@ const theme = useTheme();
         <div>
             Set Companion Number:<input
                 v-model.number="companionNumber"
-                @input="companionNumberChanged"
+                @input="updateCompanionNumber"
                 @keydown="checkInput"
                 type="number"
                 placeholder=""
@@ -33,99 +109,6 @@ const theme = useTheme();
         <div :class="theme.background + ' cursorPointer button'" @click="clearAll">Clear all</div>
     </div>
 </template>
-
-<script lang="ts">
-interface Companion {
-    name: string;
-    id: string;
-}
-
-export default defineComponent({
-    data() {
-        return {
-            companions: [] as Array<Companion>,
-            companionNumber: 0,
-            saves: useSaves(),
-            arrowImg: arrow[0]![0],
-        };
-    },
-    mounted() {
-        const randomIndex = randomInt(0, 3);
-        this.arrowImg = arrow[0]![randomIndex];
-        this.$watch(this.saves.get, () => this.readAll(), { deep: true });
-        this.readAll();
-    },
-    methods: {
-        readAll() {
-            this.companions = [];
-            for (let i = 0; i < 8; i++) {
-                const tempNameBuffer = readData(
-                    this.saves,
-                    "u8",
-                    offsets.companionName + offsets.companionOffset * i,
-                    24,
-                ) as Uint8Array;
-                const nameBuffer = tempNameBuffer.subarray(0, tempNameBuffer.indexOf(0x00));
-                const name = new TextDecoder().decode(nameBuffer);
-                const id = readData(this.saves, "u32", offsets.companionID + offsets.companionOffset * i) as number;
-
-                this.companions.push({ name: name === "" ? "<none>" : name, id: id === 0 ? "<none>" : id.toString() });
-            }
-            this.companionNumber = readData(this.saves, "u8", offsets.companionAmount) as number;
-        },
-        clearIndex(idx: number) {
-            writeData(
-                this.saves,
-                "u8",
-                offsets.companionName + offsets.companionOffset * idx,
-                0,
-                offsets.companionOffset,
-            );
-            writeData(this.saves, "u8", 0x11c8 + offsets.companionSymbolOffset * idx, 0, offsets.companionSymbolOffset);
-        },
-        clearAll() {
-            writeData(this.saves, "u8", offsets.companionName, 0, offsets.companionOffset * 8);
-            writeData(this.saves, "u8", 0x11c8, 0, offsets.companionSymbolOffset * 8);
-            writeData(this.saves, "u8", offsets.companionAmount, 0);
-        },
-        checkInput(event: KeyboardEvent) {
-            if (
-                !/[\d]/.test(event.key) &&
-                !["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)
-            ) {
-                event.preventDefault();
-            }
-        },
-        companionNumberChanged() {
-            if ((this.companionNumber as unknown as string) === "") {
-                return;
-            }
-            if (this.companionNumber > 8) {
-                this.companionNumber = 8;
-            }
-            writeData(this.saves, "u8", offsets.companionAmount, this.companionNumber);
-        },
-        swap(a: number, b: number) {
-            if (b < 0) {
-                b = 7;
-            } else if (b >= 8) {
-                b = 0;
-            }
-
-            const swapArray = (base: number, size: number) => {
-                const aData = readData(this.saves, "u8", base + size * a, size) as Uint8Array<ArrayBuffer>;
-                const bData = readData(this.saves, "u8", base + size * b, size) as Uint8Array<ArrayBuffer>;
-
-                writeDataArray(this.saves, base + size * a, bData);
-                writeDataArray(this.saves, base + size * b, aData);
-            };
-
-            swapArray(offsets.companionName, offsets.companionOffset);
-            swapArray(0x11c8, offsets.companionSymbolOffset);
-        },
-    },
-});
-</script>
 
 <style scoped>
 .button-container {
@@ -209,6 +192,7 @@ export default defineComponent({
 }
 
 .number-input[type="number"] {
+    appearance: textfield;
     -moz-appearance: textfield;
 }
 </style>

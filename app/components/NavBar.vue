@@ -1,13 +1,121 @@
+<script setup lang="ts">
+const theme = useTheme();
+const navbarExpanded = useNavBarExpanded();
+const navbarClicked = useNavBarClicked();
+const showEditor = useShowEditor();
+const navHeight = defineModel();
+
+const navbarRoot = useTemplateRef("navbarRoot");
+const scrollWrap = useTemplateRef("scrollWrap");
+const scrollContainer = useTemplateRef("scrollContainer");
+
+const itemsHeight = ref(0);
+const showLeftFade = ref(false);
+const showRightFade = ref(false);
+
+let resizeObserver = null as ResizeObserver | null;
+let isDragging = false;
+let dragMoved = false;
+let dragStartX = 0;
+let dragStartScrollLeft = 0;
+
+const paths = computed(() => {
+    let paths = [
+        { p: "/stats/", n: "Statistics" },
+        { p: "/", n: "Parser" },
+        { p: "/help/", n: "Help" },
+        { p: "/options/", n: "Options" },
+        { p: "/about/", n: "About" },
+    ];
+
+    if (showEditor.value) {
+        paths = JSON.parse(JSON.stringify(paths));
+        paths.splice(0, 0, { p: "/editor/", n: "Editor" });
+    }
+    return paths;
+});
+
+onMounted(() => {
+    resizeObserver = new ResizeObserver(tick);
+    resizeObserver.observe(navbarRoot.value!);
+    resizeObserver.observe(scrollWrap.value!);
+});
+
+onBeforeUnmount(() => {
+    resizeObserver?.disconnect();
+    window.removeEventListener("pointermove", onWindowPointerMove);
+    window.removeEventListener("pointerup", onWindowPointerUp);
+    window.removeEventListener("pointercancel", onWindowPointerUp);
+});
+
+const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") {
+        return;
+    }
+    isDragging = true;
+    dragMoved = false;
+    dragStartX = e.clientX;
+    dragStartScrollLeft = scrollContainer.value?.scrollLeft!;
+    // Track the drag via window-level listeners instead of
+    // setPointerCapture: capture can get stuck in real-world usage
+    // (e.g. the pointerup firing somewhere capture doesn't expect),
+    // and while captured, hover/pointerover stops being delivered to
+    // the individual links underneath, breaking their :hover state
+    // for the rest of the session.
+    window.addEventListener("pointermove", onWindowPointerMove);
+    window.addEventListener("pointerup", onWindowPointerUp);
+    window.addEventListener("pointercancel", onWindowPointerUp);
+};
+const onWindowPointerMove = (e: PointerEvent) => {
+    if (!isDragging) {
+        return;
+    }
+    const delta = e.clientX - dragStartX;
+    if (!dragMoved && Math.abs(delta) > 4) {
+        dragMoved = true;
+    }
+    if (dragMoved) {
+        scrollContainer.value!.scrollLeft = dragStartScrollLeft - delta;
+    }
+};
+const onWindowPointerUp = () => {
+    isDragging = false;
+    window.removeEventListener("pointermove", onWindowPointerMove);
+    window.removeEventListener("pointerup", onWindowPointerUp);
+    window.removeEventListener("pointercancel", onWindowPointerUp);
+};
+const onContainerClick = (e: MouseEvent) => {
+    if (dragMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragMoved = false;
+    }
+};
+
+const tick = async () => {
+    await nextTick();
+
+    let container = scrollContainer.value;
+    showLeftFade.value = container?.scrollLeft! > 2;
+    showRightFade.value = container?.scrollLeft! < container?.scrollWidth! - container?.clientWidth! - 2;
+
+    itemsHeight.value = scrollWrap.value?.offsetHeight!;
+    navHeight.value = navbarRoot.value?.offsetHeight!;
+};
+
+watch(showEditor, tick, { immediate: true });
+</script>
+
 <template>
     <div class="navbar" ref="navbarRoot" :class="theme.isLight ? 'navbar-light' : 'navbar-dark'">
-        <div class="itemsCollapse" :style="{ maxHeight: (isDisplayed ? itemsHeight : 0) + 'px' }">
+        <div class="itemsCollapse" :style="{ maxHeight: (navbarExpanded ? itemsHeight : 0) + 'px' }">
             <div class="scrollWrap" ref="scrollWrap">
                 <div class="fade fade-left" :class="{ visible: showLeftFade }"></div>
                 <div
                     ref="scrollContainer"
                     class="flex"
                     @pointerdown="onPointerDown"
-                    @scroll="updateFade"
+                    @scroll="tick"
                     @click.capture="onContainerClick"
                 >
                     <NavBarItem
@@ -15,168 +123,26 @@
                         :key="path.n"
                         :link="path.p"
                         :display-name="path.n"
-                        @retract="isDisplayed = false"
+                        @retract="navbarExpanded = false"
                     />
                 </div>
                 <div class="fade fade-right" :class="{ visible: showRightFade }"></div>
             </div>
         </div>
-        <div class="center" :class="bounce ? 'bounce' : ''" @click="stopBounce">
+        <div class="center" :class="!navbarClicked ? 'bounce' : ''" @click="navbarClicked = true">
             <img
                 :style="{
-                    transform: isDisplayed ? 'rotate(90deg)' : 'rotate(270deg)',
+                    transform: navbarExpanded ? 'rotate(90deg)' : 'rotate(270deg)',
                     cursor: 'pointer',
                 }"
-                src="~images/arrows/arrow1L.svg"
+                src="~images/arrows/arrow1.svg"
                 alt="Expand Navigation Bar"
-                @click="isDisplayed = !isDisplayed"
+                @click="navbarExpanded = !navbarExpanded"
                 @dragstart.prevent
             />
         </div>
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            theme: useTheme(),
-            isDisplayed: useNavBarExpanded(),
-            navBarClicked: useNavBarClicked(),
-            showEditor: useShowEditor(),
-            commonPaths: [
-                { p: "/stats/", n: "Statistics" },
-                { p: "/", n: "Parser" },
-                { p: "/help/", n: "Help" },
-                { p: "/options/", n: "Options" },
-                { p: "/about/", n: "About" },
-            ],
-            paths: [] as { p: string; n: string }[],
-            bounce: true,
-            isDragging: false,
-            dragMoved: false,
-            dragStartX: 0,
-            dragStartScrollLeft: 0,
-            showLeftFade: false,
-            showRightFade: false,
-            itemsHeight: 0,
-            resizeObserver: null as ResizeObserver | null,
-        };
-    },
-    mounted() {
-        if (this.navBarClicked) {
-            this.bounce = false;
-        }
-        this.$watch("showEditor", () => this.updatePaths());
-        this.updatePaths();
-        this.$nextTick(() => {
-            this.updateFade();
-            this.updateItemsHeight();
-            this.updateNavHeightVar();
-        });
-        const scrollWrapEl = this.$refs.scrollWrap as HTMLElement;
-        const navbarEl = this.$refs.navbarRoot as HTMLElement;
-        if (typeof ResizeObserver !== "undefined") {
-            this.resizeObserver = new ResizeObserver(() => {
-                this.updateFade();
-                this.updateItemsHeight();
-                this.updateNavHeightVar();
-            });
-            if (scrollWrapEl) {
-                this.resizeObserver.observe(scrollWrapEl);
-            }
-            if (navbarEl) {
-                this.resizeObserver.observe(navbarEl);
-            }
-        }
-    },
-    beforeUnmount() {
-        this.resizeObserver?.disconnect();
-        window.removeEventListener("pointermove", this.onWindowPointerMove);
-        window.removeEventListener("pointerup", this.onWindowPointerUp);
-        window.removeEventListener("pointercancel", this.onWindowPointerUp);
-    },
-    methods: {
-        updateItemsHeight() {
-            const el = this.$refs.scrollWrap as HTMLElement;
-            this.itemsHeight = el.offsetHeight;
-        },
-        updateNavHeightVar() {
-            const el = this.$refs.navbarRoot as HTMLElement;
-            document.documentElement.style.setProperty("--nav-height", `${el.offsetHeight}px`);
-        },
-        stopBounce() {
-            if (!this.navBarClicked) {
-                this.navBarClicked = true;
-                this.bounce = false;
-            }
-        },
-        updatePaths() {
-            if (this.showEditor) {
-                this.paths = JSON.parse(JSON.stringify(this.commonPaths));
-                this.paths.splice(0, 0, { p: "/editor/", n: "Editor" });
-            } else {
-                this.paths = JSON.parse(JSON.stringify(this.commonPaths));
-            }
-            this.$nextTick(() => {
-                this.updateFade();
-                this.updateItemsHeight();
-                this.updateNavHeightVar();
-            });
-        },
-        updateFade() {
-            const el = this.$refs.scrollContainer as HTMLElement;
-            this.showLeftFade = el.scrollLeft > 2;
-            this.showRightFade = el.scrollLeft < el.scrollWidth - el.clientWidth - 2;
-        },
-        onPointerDown(e: PointerEvent) {
-            if (e.pointerType !== "mouse") {
-                return;
-            }
-            const el = this.$refs.scrollContainer as HTMLElement;
-            this.isDragging = true;
-            this.dragMoved = false;
-            this.dragStartX = e.clientX;
-            this.dragStartScrollLeft = el.scrollLeft;
-            // Track the drag via window-level listeners instead of
-            // setPointerCapture: capture can get stuck in real-world usage
-            // (e.g. the pointerup firing somewhere capture doesn't expect),
-            // and while captured, hover/pointerover stops being delivered to
-            // the individual links underneath, breaking their :hover state
-            // for the rest of the session.
-            window.addEventListener("pointermove", this.onWindowPointerMove);
-            window.addEventListener("pointerup", this.onWindowPointerUp);
-            window.addEventListener("pointercancel", this.onWindowPointerUp);
-        },
-        onWindowPointerMove(e: PointerEvent) {
-            if (!this.isDragging) {
-                return;
-            }
-            const el = this.$refs.scrollContainer as HTMLElement;
-            const delta = e.clientX - this.dragStartX;
-            if (!this.dragMoved && Math.abs(delta) > 4) {
-                this.dragMoved = true;
-            }
-            if (this.dragMoved) {
-                el.scrollLeft = this.dragStartScrollLeft - delta;
-            }
-        },
-        onWindowPointerUp() {
-            this.isDragging = false;
-            window.removeEventListener("pointermove", this.onWindowPointerMove);
-            window.removeEventListener("pointerup", this.onWindowPointerUp);
-            window.removeEventListener("pointercancel", this.onWindowPointerUp);
-        },
-        onContainerClick(e: MouseEvent) {
-            if (this.dragMoved) {
-                e.preventDefault();
-                e.stopPropagation();
-                this.dragMoved = false;
-            }
-        },
-    },
-});
-</script>
 
 <style scoped>
 img {

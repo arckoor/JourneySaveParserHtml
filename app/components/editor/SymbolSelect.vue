@@ -1,10 +1,45 @@
 <script setup lang="ts">
+const emit = defineEmits<{
+    returnToOverview: [];
+}>();
+
 const theme = useTheme();
+const saves = useSaves();
+
+const symbolIndex = ref(0);
+const symbolRef = useTemplateRef("symbol");
+let superseded = false;
+
+const changeSymbol = (mode: number) => {
+    let symbolData = readData(saves, "u8", offsets.symbolValue) as number;
+    symbolData += mode;
+    symbolData = wrap(0, 20, symbolData);
+    writeData(saves, "u8", offsets.symbolValue, symbolData);
+};
+
+const randomSymbol = () => {
+    superseded = true;
+    const symbolData = readData(saves, "u8", offsets.symbolValue) as number;
+    let randomData = symbolData;
+    do {
+        randomData = randomInt(0, 20);
+    } while (symbolData === randomData);
+    writeData(saves, "u8", offsets.symbolValue, randomData);
+    symbolRef.value?.classList.add("fade");
+    setTimeout(() => emit("returnToOverview"), 300);
+};
+watch(
+    saves.get,
+    () => {
+        if (!superseded) symbolIndex.value = readData(saves, "u8", offsets.symbolValue) as number;
+    },
+    { deep: true, immediate: true },
+);
 </script>
 
 <template>
     <div>Symbol {{ symbolIndex }}</div>
-    <EditorLayout @left-arrow="changeSymbol(0)" @right-arrow="changeSymbol(1)">
+    <EditorLayout @navigate="changeSymbol">
         <template #innerEditorContent>
             <div ref="symbol" class="glyphDisplay bigGlyph">
                 {{ String.fromCharCode(0xf101 + symbolIndex) }}
@@ -15,56 +50,6 @@ const theme = useTheme();
         <div :class="theme.background + ' cursorPointer button'" @click="randomSymbol">Random Symbol</div>
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    emits: ["returnToOverview"],
-    data() {
-        return {
-            saves: useSaves(),
-            symbolIndex: 0,
-            superseded: false,
-        };
-    },
-    mounted() {
-        this.$watch(
-            this.saves.get,
-            () => {
-                if (!this.superseded) {
-                    this.updateSymbol();
-                } else {
-                    this.superseded = false;
-                }
-            },
-            { deep: true },
-        );
-        this.updateSymbol();
-    },
-    methods: {
-        changeSymbol(mode: number) {
-            let symbolData = readData(this.saves, "u8", offsets.symbolValue) as number;
-            symbolData = mode === 0 ? --symbolData : ++symbolData;
-            symbolData = wrap(0, 20, symbolData);
-            writeData(this.saves, "u8", offsets.symbolValue, symbolData);
-            this.updateSymbol();
-        },
-        updateSymbol() {
-            this.symbolIndex = readData(this.saves, "u8", offsets.symbolValue) as number;
-        },
-        randomSymbol() {
-            this.superseded = true;
-            const symbolData = readData(this.saves, "u8", offsets.symbolValue) as number;
-            let randomData = symbolData;
-            do {
-                randomData = randomInt(0, 20);
-            } while (symbolData === randomData);
-            writeData(this.saves, "u8", offsets.symbolValue, randomData);
-            (this.$refs.symbol as HTMLElement).classList.add("fade");
-            setTimeout(() => this.$emit("returnToOverview"), 300);
-        },
-    },
-});
-</script>
 
 <style scoped>
 @keyframes fade-out {

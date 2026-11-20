@@ -54,4 +54,3 @@ jobs:
           name: arckoor-cache
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
       - run: nix build
-      - run: docker image load < result

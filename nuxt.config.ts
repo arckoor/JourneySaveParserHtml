@@ -27,7 +27,7 @@ export default defineNuxtConfig({
     compatibilityDate: "2026-04-04",
     css: ["css/style.css"],
     devtools: {
-        enabled: true,
+        enabled: false,
     },
     ssr: true,
     telemetry: false,
