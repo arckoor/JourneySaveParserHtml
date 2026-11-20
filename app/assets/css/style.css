@@ -37,21 +37,21 @@ body {
 
 @media (max-aspect-ratio: 20/9) {
     .light {
-        background-image: url(images/cmatw_sunny.webp);
+        background-image: url(images/cmatw_sunny.png);
     }
 
     .dark {
-        background-image: url(images/cmatw_dark.webp);
+        background-image: url(images/cmatw_dark.png);
     }
 }
 
 @media (min-aspect-ratio: 20/9) {
     .light {
-        background-image: url(images/cmatw_sunny_wide.webp);
+        background-image: url(images/cmatw_sunny_wide.png);
     }
 
     .dark {
-        background-image: url(images/cmatw_dark_wide.webp);
+        background-image: url(images/cmatw_dark_wide.png);
     }
 }
 

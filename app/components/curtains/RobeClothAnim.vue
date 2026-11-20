@@ -5,9 +5,53 @@ import { Texture } from "curtainsjs";
 import vertexShader from "assets/shaders/vertex.glsl?raw";
 import fragmentShader from "assets/shaders/fragment.glsl?raw";
 
-defineProps<{
+const props = defineProps<{
     robeData: number;
 }>();
+
+const curtainsAvailable = useCurtainsAvailable();
+const planeProps = {
+    vertexShader: vertexShader,
+    fragmentShader: fragmentShader,
+    visible: false,
+    widthSegments: 20,
+    heightSegments: 40,
+    uniforms: {
+        time: {
+            name: "uTime",
+            type: "1f",
+            value: 0,
+        },
+        seed: {
+            name: "uSeed",
+            type: "1f",
+            value: randomFloat(5000, 40000),
+        },
+    },
+};
+const activeTexture = ref(Texture);
+const currentTextureIndex = ref(props.robeData);
+const ready = ref(false);
+
+const onRender = (plane: typeof Plane) => {
+    textureSwap(plane);
+    plane.uniforms.time.value++;
+};
+const onReady = (plane: typeof Plane) => {
+    activeTexture.value = plane.createTexture({
+        sampler: "uTexture",
+        fromTexture: plane.textures[currentTextureIndex.value],
+    });
+    ready.value = true;
+    plane.visible = true;
+};
+const onError = () => (curtainsAvailable.value = false);
+const textureSwap = (plane: typeof Plane) => {
+    if (props.robeData !== currentTextureIndex.value && ready.value) {
+        currentTextureIndex.value = props.robeData;
+        activeTexture.value.setSource(plane.images[currentTextureIndex.value]);
+    }
+};
 </script>
 
 <template>
@@ -19,65 +63,6 @@ defineProps<{
         </template>
     </Plane>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            curtainsAvailable: useCurtainsAvailable(),
-            planeProps: {
-                vertexShader: vertexShader,
-                fragmentShader: fragmentShader,
-                visible: false,
-                widthSegments: 20,
-                heightSegments: 40,
-                uniforms: {
-                    time: {
-                        name: "uTime",
-                        type: "1f",
-                        value: 0,
-                    },
-                    seed: {
-                        name: "uSeed",
-                        type: "1f",
-                        value: randomFloat(5000, 40000),
-                    },
-                },
-            },
-            activeTexture: Texture,
-            currentTextureIndex: 0,
-            ready: false,
-            robeData: this.robeData as unknown as number,
-        };
-    },
-    mounted() {
-        this.currentTextureIndex = this.robeData;
-    },
-    methods: {
-        onRender(plane: typeof Plane) {
-            this.textureSwap(plane);
-            plane.uniforms.time.value++;
-        },
-        onReady(plane: typeof Plane) {
-            this.activeTexture = plane.createTexture({
-                sampler: "uTexture",
-                fromTexture: plane.textures[this.currentTextureIndex],
-            });
-            this.ready = true;
-            plane.visible = true;
-        },
-        onError() {
-            this.curtainsAvailable = false;
-        },
-        textureSwap(plane: typeof Plane) {
-            if (this.robeData !== this.currentTextureIndex && this.ready) {
-                this.currentTextureIndex = this.robeData;
-                this.activeTexture.setSource(plane.images[this.currentTextureIndex]);
-            }
-        },
-    },
-});
-</script>
 
 <style scoped>
 .plane {

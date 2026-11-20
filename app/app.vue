@@ -1,27 +1,15 @@
 <script setup lang="ts">
+const saves = useSaves();
 const theme = useTheme();
-
-function normalizeRoute(route: string) {
-    return route.replace(/\/+$/, "");
-}
-
-function routeToTitle(route: string) {
-    let normalized = normalizeRoute(route);
-    switch (normalized) {
-        case "":
-            return "Journey Parser";
-        case "/stats":
-            return "Journey Statistics";
-        case "/editor":
-            return "Journey Editor";
-        case "/about":
-            return "About";
-        case "/help":
-            return "Finding your Save.bin";
-        case "/options":
-            return "Options";
-    }
-}
+const route = useRoute();
+const displayDropZone = useDisplayDropZone();
+const input = useTemplateRef("input");
+const dragging = ref(false);
+const normalizedRoute = computed(() => normalizeRoute(route.path));
+const pathInclude = computed(() => {
+    return !["/about", "/help", "/options"].includes(normalizedRoute.value);
+});
+const title = computed(() => routeToTitle(normalizedRoute.value));
 
 useHead({
     bodyAttrs: {
@@ -29,22 +17,70 @@ useHead({
     },
 });
 
-const route = useRoute();
+const normalizeRoute = (route: string) => {
+    return route.replace(/\/+$/, "");
+};
 
-const pathInclude = computed(() => {
-    let normalized = normalizeRoute(route.path);
-    return !["/about", "/help", "/options"].includes(normalized);
-});
+const routeToTitle = (route: string) => {
+    switch (route) {
+        case "":
+            return "Journey Parser";
+        case "/stats":
+            return "Journey Statistics";
+        case "/editor":
+            return "Journey Editor";
+        case "/about":
+            return "About the parser";
+        case "/help":
+            return "Finding your Save.bin";
+        case "/options":
+            return "Parser Options";
+    }
+};
+
+const dragTest = (e: DragEvent, set: boolean) => {
+    if (!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) {
+        dragging.value = set;
+    }
+};
+
+const callback = (callbackEvent: ProgressEvent) => {
+    const buffer = (callbackEvent.target as FileReader).result as ArrayBuffer;
+    saves.set(buffer);
+    displayDropZone.value = false;
+};
+
+const inputHandler = () => {
+    const fileReader = new FileReader();
+    fileReader.onload = (cb) => callback(cb);
+    fileReader.readAsArrayBuffer((input.value?.files as FileList)[0] as Blob);
+};
+const dropHandler = (ev: DragEvent) => {
+    dragging.value = false;
+
+    const fileReader = new FileReader();
+    fileReader.onload = (cb) => callback(cb);
+    // Moz wiki https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
+    ev.preventDefault();
+    if (ev.dataTransfer?.items.length && ev.dataTransfer?.items.length >= 1) {
+        if (ev.dataTransfer.items[0]!.kind === "file") {
+            const file = ev.dataTransfer.items[0]!.getAsFile() as File;
+            fileReader.readAsArrayBuffer(file);
+        }
+    } else {
+        fileReader.readAsArrayBuffer(ev.dataTransfer?.files[0] as File);
+    }
+};
 </script>
 
 <template>
     <NavBar />
-    <Title>{{ routeToTitle($route.path) }}</Title>
+    <Title>{{ title }}</Title>
     <div class="scrollViewport">
         <div v-if="displayDropZone && pathInclude" class="dropZoneContainer">
             <div
                 :class="'dropZone' + (dragging ? ' dz-dragover' : '')"
-                @click="clickInput"
+                @click="input?.click()"
                 @dragenter.prevent="dragging = true"
                 @dragleave.prevent="dragging = false"
                 @dragover.prevent
@@ -69,62 +105,6 @@ const pathInclude = computed(() => {
     </div>
 </template>
 
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            saves: useSaves(),
-            displayDropZone: useDisplayDropZone(),
-            fileReader: null as FileReader | null,
-            tooltipEnabled: false,
-            dragging: false,
-        };
-    },
-    mounted() {
-        this.fileReader = new FileReader();
-        this.fileReader.onload = (callbackEvent) => this.callback(callbackEvent);
-    },
-    methods: {
-        dragTest(e: DragEvent, set: boolean) {
-            if (!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) {
-                this.dragging = set;
-            }
-        },
-        clickInput() {
-            (this.$refs.input as HTMLInputElement).click();
-        },
-        inputHandler() {
-            if (!this.fileReader) {
-                return;
-            }
-            this.fileReader.readAsArrayBuffer(((this.$refs.input as HTMLInputElement).files as FileList)[0] as Blob);
-        },
-        dropHandler(ev: DragEvent) {
-            this.dragging = false;
-            if (!this.fileReader) {
-                return;
-            }
-            // Moz wiki https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop
-            this.fileReader.onload = (callbackEvent) => this.callback(callbackEvent);
-            ev.preventDefault();
-            if (ev.dataTransfer?.items.length && ev.dataTransfer?.items.length >= 1) {
-                if (ev.dataTransfer.items[0]!.kind === "file") {
-                    const file = ev.dataTransfer.items[0]!.getAsFile() as File;
-                    this.fileReader.readAsArrayBuffer(file);
-                }
-            } else {
-                this.fileReader.readAsArrayBuffer(ev.dataTransfer?.files[0] as File);
-            }
-        },
-        callback(callbackEvent: ProgressEvent) {
-            const buffer = (callbackEvent.target as FileReader).result as ArrayBuffer;
-            this.saves.set(buffer);
-            this.displayDropZone = false;
-        },
-    },
-});
-</script>
-
 <style scoped>
 .scrollViewport {
     height: 100vh;
@@ -134,14 +114,14 @@ export default defineComponent({
     mask-image: linear-gradient(
         to bottom,
         transparent 0,
-        transparent var(--nav-height, 0px),
-        black calc(var(--nav-height, 0px) + 56px)
+        transparent var(--navbar-height),
+        black calc(var(--navbar-height) + 56px)
     );
     -webkit-mask-image: linear-gradient(
         to bottom,
         transparent 0,
-        transparent var(--nav-height, 0px),
-        black calc(var(--nav-height, 0px) + 56px)
+        transparent var(--navbar-height),
+        black calc(var(--navbar-height) + 56px)
     );
 }
 

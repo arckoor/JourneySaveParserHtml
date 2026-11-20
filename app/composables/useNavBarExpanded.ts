@@ -1,3 +1,3 @@
 export default function () {
-    return useState("navBarExtended", () => false);
+    return useState("navBarExpanded", () => false);
 }

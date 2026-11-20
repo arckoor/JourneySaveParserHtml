@@ -6,11 +6,11 @@ const showEditor = useShowEditor();
 <template>
     <div class="container">
         <div class="options-item">
-            <Checkbox @checked="steamLink = true" @unchecked="steamLink = false" :initialValue="steamLink" />
+            <Checkbox v-model="steamLink" />
             <span class="item-description">Open companion profiles in Steam</span>
         </div>
         <div class="options-item">
-            <Checkbox @checked="showEditor = true" @unchecked="showEditor = false" :initialValue="showEditor" />
+            <Checkbox v-model="showEditor" />
             <span class="item-description">Show the editor pane in the navbar</span>
         </div>
     </div>
