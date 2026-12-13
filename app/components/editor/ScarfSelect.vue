@@ -1,9 +1,43 @@
+<script setup lang="ts">
+const saves = useSaves();
+const robeColor = ref("Red");
+const scarfClass = computed(() => robeColor.value.toLowerCase());
+const scarfValue = ref(0);
+const levelValue = ref(1);
+const scarfRule = ref(0);
+
+const recommendation = computed(() => {
+    let recs = [
+        [7, 12, 18, 22, 28, 30, 30, 30, 12, 30], // +1 row; values by nathanj
+        [7, 11, 17, 22, 28, 30, 30, 30, 11, 30], // +2 row; +6 for white scarf
+    ][scarfRule.value]!;
+    let lvl = clamp(levelValue.value, 0, recs.length - 1);
+    let suggested = recs[lvl]! + (robeColor.value === "Red" ? 0 : 6);
+    return clamp(suggested, 0, 30);
+});
+
+const updateScarf = (val: number) => {
+    writeData(saves, "u8", offsets.scarfValue, val);
+};
+
+watch(
+    saves.get,
+    () => {
+        robeColor.value = (readData(saves, "u8", offsets.robeValue) as number) > 3 ? "White" : "Red";
+        levelValue.value = clamp((readData(saves, "u8", offsets.levelValue) as number) - 1, 0, 11);
+        scarfValue.value = clamp(readData(saves, "u8", offsets.scarfValue) as number, 0, 30);
+        scarfRule.value = (readData(saves, "u8", offsets.symbolAmount) as number) % 2;
+    },
+    { deep: true, immediate: true },
+);
+</script>
+
 <template>
     <div class="container">
         <div>Scarf Length - {{ scarfValue }}</div>
         <div class="scarfContainer">
-            <div ref="activeScarf" :class="'scarf activeScarf ' + scarfClass" />
-            <div ref="inactiveScarf" :class="'scarf inactiveScarf ' + scarfClass" />
+            <div :class="'scarf activeScarf ' + scarfClass" :style="{ width: (scarfValue / 30) * 100 + '%' }" />
+            <div :class="'scarf inactiveScarf ' + scarfClass" />
             <input
                 type="range"
                 min="0"
@@ -19,68 +53,6 @@
         </div>
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            saves: useSaves(),
-            scarfClass: "",
-            robeColor: "Red",
-            levelValue: 1,
-            scarfValue: 0,
-            scarfRule: 0,
-            redScarfRecommendations1: [7, 12, 18, 22, 28, 30, 30, 30, 12, 30], // +1 row; values by nathanj
-            redScarfRecommendations2: [7, 11, 17, 22, 28, 30, 30, 30, 11, 30], // +2 row; +6 for white scarf
-            recommendation: 0,
-            hasUpdated: false,
-        };
-    },
-    mounted() {
-        this.$watch(
-            this.saves.get,
-            () => {
-                if (!this.hasUpdated) {
-                    this.initialize();
-                } else {
-                    this.hasUpdated = false;
-                }
-            },
-            { deep: true },
-        );
-        this.initialize();
-    },
-    methods: {
-        adjustScarfColor() {
-            this.scarfClass = this.robeColor === "Red" ? "red" : "white";
-        },
-        updateScarf(val: number) {
-            this.hasUpdated = true;
-            (this.$refs.activeScarf as HTMLElement).style.width = (val / 30) * 100 + "%";
-            this.scarfValue = val;
-            writeData(this.saves, "u8", offsets.scarfValue, val);
-            this.updateRecommendation();
-        },
-        updateRecommendation() {
-            const recommendationsToUse =
-                this.scarfRule === 0 ? this.redScarfRecommendations1 : this.redScarfRecommendations2;
-            const lvl =
-                this.levelValue >= recommendationsToUse.length ? recommendationsToUse.length - 1 : this.levelValue;
-            const suggestedScarfLength = recommendationsToUse[lvl]! + (this.robeColor === "Red" ? 0 : 6);
-            this.recommendation = clamp(suggestedScarfLength, 0, 30);
-        },
-        initialize() {
-            this.robeColor = (readData(this.saves, "u8", offsets.robeValue) as number) > 3 ? "White" : "Red";
-            this.levelValue = clamp((readData(this.saves, "u8", offsets.levelValue) as number) - 1, 0, 11);
-            this.scarfValue = clamp(readData(this.saves, "u8", offsets.scarfValue) as number, 0, 30);
-            this.scarfRule = (readData(this.saves, "u8", offsets.symbolAmount) as number) % 2;
-            this.adjustScarfColor();
-            this.updateRecommendation();
-            this.updateScarf(this.scarfValue);
-        },
-    },
-});
-</script>
 
 <style scoped>
 .container {

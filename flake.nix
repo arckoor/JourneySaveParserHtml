@@ -46,8 +46,8 @@
 
           pnpmDeps = pkgs.fetchPnpmDeps {
             inherit pname version src;
-            fetcherVersion = 4;
-            hash = "sha256-k85VFOs2Xb02xUHwG14SACRQdynkWJ8PLUCCoO2un8o=";
+            fetcherVersion = 5;
+            hash = "sha256-7g7cl0mr5fIbalFFaCYKwkaMd0Sdgz1UjEAMjEK136M=";
           };
 
           buildPhase = ''
@@ -55,7 +55,7 @@
           '';
           installPhase = ''
             mkdir -p $out
-            cp -r .output/public $out/public
+            cp -r .output/public/* $out
           '';
         };
       in {
@@ -66,16 +66,7 @@
           ];
         };
 
-        packages.default = pkgs.dockerTools.buildImage rec {
-          name = "journey-save-parser";
-          tag = "latest";
-          created = "now";
-          copyToRoot = pkgs.buildEnv {
-            inherit name;
-            paths = [pkgs.static-web-server journey-save-parser];
-          };
-          config.Cmd = ["static-web-server" "--root" "${journey-save-parser}/public"];
-        };
+        packages.default = journey-save-parser;
       }
     );
 }

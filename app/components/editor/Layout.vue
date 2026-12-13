@@ -1,43 +1,26 @@
 <script setup lang="ts">
-import { arrow } from "images";
+import { arrows } from "images";
+
+const emit = defineEmits<{
+    navigate: [number];
+}>();
+
+const arrow = arrows[randomInt(0, 3)];
 </script>
 
 <template>
     <div>
-        <img :src="arrowL" alt="Previous Item" @click="emitArrow('left')" @dragstart.prevent />
+        <img :src="arrow" alt="Previous Item" @click="emit('navigate', -1)" @dragstart.prevent />
         <slot name="innerEditorContent" />
-        <img :src="arrowR" alt="Next Item" @click="emitArrow('right')" @dragstart.prevent />
+        <img
+            style="transform: rotate(180deg)"
+            :src="arrow"
+            alt="Next Item"
+            @click="emit('navigate', 1)"
+            @dragstart.prevent
+        />
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    emits: ["leftArrow", "rightArrow"],
-    data() {
-        return {
-            arrowL: arrow[0]![0],
-            arrowR: arrow[1]![0],
-        };
-    },
-    mounted() {
-        this.randomArrows();
-    },
-    methods: {
-        randomArrows() {
-            const randomIndex = randomInt(0, 3);
-            this.arrowL = arrow[0]![randomIndex];
-            this.arrowR = arrow[1]![randomIndex];
-        },
-        emitArrow(side: string) {
-            if (side === "left") {
-                this.$emit("leftArrow");
-            } else {
-                this.$emit("rightArrow");
-            }
-        },
-    },
-});
-</script>
 
 <style scoped>
 img:hover {

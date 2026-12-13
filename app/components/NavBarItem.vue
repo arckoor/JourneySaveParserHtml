@@ -3,20 +3,19 @@ defineProps<{
     link: string;
     displayName: string;
 }>();
-defineEmits(["retract"]);
+
+const emit = defineEmits<{
+    retract: [];
+}>();
+
 const theme = useTheme();
-const hovered = ref(false);
+const route = useRoute();
 </script>
 
 <template>
-    <div
-        class="container"
-        :class="{ hov: hovered, hovLight: theme.isLight }"
-        @mouseenter="hovered = true"
-        @mouseleave="hovered = false"
-    >
-        <NuxtLink :to="link" class="item" @click="$emit('retract')" @dragstart.prevent>
-            <template v-if="$route.fullPath === link">
+    <div class="container" :class="theme.background">
+        <NuxtLink :to="link" class="item" @click="emit('retract')" @dragstart.prevent>
+            <template v-if="route.fullPath === link">
                 <u>{{ displayName }}</u>
             </template>
             <template v-else>

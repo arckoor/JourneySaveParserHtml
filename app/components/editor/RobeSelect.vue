@@ -1,56 +1,45 @@
 <script setup lang="ts">
 import { robe } from "images";
+const saves = useSaves();
 const theme = useTheme();
+const curtainsAvailable = useCurtainsAvailable();
+
+const robeData = ref(0);
+const color = ref(0);
+const tier = ref(0);
+
+const updateRobe = (mode: number) => {
+    if (mode !== 0) {
+        let newRobeData = robeData.value + mode;
+        robeData.value = robeData.value > 3 ? wrap(4, 6, newRobeData) : wrap(0, 3, newRobeData);
+    } else {
+        robeData.value = robeData.value ? (robeData.value > 3 ? robeData.value - 3 : robeData.value + 3) : 4;
+    }
+    writeData(saves, "u8", offsets.robeValue, robeData.value);
+};
+
+watch(
+    saves.get,
+    () => {
+        robeData.value = readData(saves, "u8", offsets.robeValue) as number;
+        color.value = robeData.value > 3 ? 1 : 0;
+        tier.value = robeData.value > 3 ? robeData.value - 4 : robeData.value;
+    },
+    { deep: true, immediate: true },
+);
 </script>
 
 <template>
-    <EditorLayout @left-arrow="changeRobe(0)" @right-arrow="changeRobe(1)">
+    <EditorLayout @navigate="updateRobe">
         <template #innerEditorContent>
             <CurtainsRobeClothAnim v-if="curtainsAvailable" :robe-data="robeData" />
-            <img v-else :src="robeDisplay" alt="The currently selected Robe" @dragstart.prevent />
+            <img v-else :src="robe[color]![tier]" alt="The currently selected Robe" @dragstart.prevent />
         </template>
     </EditorLayout>
     <div class="button-container">
-        <div :class="theme.background + ' cursorPointer button'" @click="changeRobe(2)">Toggle Color</div>
+        <div :class="theme.background + ' cursorPointer button'" @click="updateRobe(0)">Toggle Color</div>
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            saves: useSaves(),
-            curtainsAvailable: useCurtainsAvailable(),
-            robeDisplay: robe[0]![0],
-            robeData: 0,
-        };
-    },
-    mounted() {
-        this.$watch(this.saves.get, () => this.updateRobe(), { deep: true });
-        this.updateRobe();
-    },
-    methods: {
-        changeRobe(mode: number) {
-            let robeData = readData(this.saves, "u8", offsets.robeValue) as number;
-            if (mode !== 2) {
-                let newRobeData = mode === 0 ? robeData - 1 : robeData + 1;
-                robeData = robeData > 3 ? wrap(4, 6, newRobeData) : wrap(0, 3, newRobeData);
-            } else {
-                robeData = robeData ? (robeData > 3 ? robeData - 3 : robeData + 3) : 4;
-            }
-            writeData(this.saves, "u8", offsets.robeValue, robeData);
-            this.updateRobe();
-        },
-        updateRobe() {
-            const robeData = readData(this.saves, "u8", offsets.robeValue) as number;
-            const color = robeData > 3 ? 1 : 0;
-            const tier = robeData > 3 ? robeData - 4 : robeData;
-            this.robeDisplay = robe[color]![tier];
-            this.robeData = robeData;
-        },
-    },
-});
-</script>
 
 <style scoped>
 div {

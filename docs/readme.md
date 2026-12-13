@@ -37,5 +37,14 @@ The Statistics page displays all currently known information that can be extract
 Using the [nix](https://nixos.org/download/) package manager is recommended.
 Enter a devshell with `nix develop`, or use [nix-direnv](https://github.com/nix-community/nix-direnv).
 Use `pnpm install` to install all dependencies, and `pnpm dev` to start a development server.
-The docker image can be built using `nix build`.
+The distribution version can be built using `nix build`, the resulting nix store path should be used directly within a reverse proxy, e.g. for Caddy
+```nix
+services.caddy = {
+  virtualHosts."parser.journey-ga.me".extraConfig = ''
+    encode
+    root * ${inputs.journey-save-parser.packages.${system}.default}
+    file_server
+  '';
+};
+```
 You can use the `PLACEHOLDER.BIN` file provided in `/docs` to test your changes.

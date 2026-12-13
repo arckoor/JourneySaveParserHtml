@@ -1,5 +1,38 @@
 <script setup lang="ts">
 import { Curtains } from "vue-curtains";
+
+const curtainsAvailable = useCurtainsAvailable();
+const curtain = ref(Curtains);
+const drawing = ref(false);
+const curtainsParams = {
+    production: !(process.env.NODE_ENV === "development"),
+    watchScroll: false,
+    premultipliedAlpha: true,
+    failIfMajorPerformanceCaveat: true,
+};
+
+const bufferCurtain = (curt: typeof Curtains) => {
+    if (curtainsAvailable.value) {
+        curtain.value = curt;
+        curtain.value.disableDrawing();
+    }
+};
+const onContextLost = (curt: typeof Curtains) => {
+    if (curtainsAvailable.value) {
+        curt.restoreContext();
+    }
+};
+const onError = () => (curtainsAvailable.value = false);
+const callback = () => {
+    drawing.value = !drawing.value;
+    if (curtainsAvailable.value) {
+        if (drawing.value) {
+            curtain.value.enableDrawing();
+        } else {
+            curtain.value.disableDrawing();
+        }
+    }
+};
 </script>
 
 <template>
@@ -13,50 +46,6 @@ import { Curtains } from "vue-curtains";
         <slot name="content" :render-callback="callback" />
     </Curtains>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            curtainsAvailable: useCurtainsAvailable(),
-            curtainsParams: {
-                production: !(process.env.NODE_ENV === "development"),
-                watchScroll: false,
-                premultipliedAlpha: true,
-                failIfMajorPerformanceCaveat: true,
-            },
-            curtain: Curtains,
-            drawing: false,
-        };
-    },
-    methods: {
-        bufferCurtain(curtain: typeof Curtains) {
-            if (this.curtainsAvailable) {
-                this.curtain = curtain;
-                curtain.disableDrawing();
-            }
-        },
-        onContextLost(curtain: typeof Curtains) {
-            if (this.curtainsAvailable) {
-                curtain.restoreContext();
-            }
-        },
-        onError() {
-            this.curtainsAvailable = false;
-        },
-        callback() {
-            this.drawing = !this.drawing;
-            if (this.curtainsAvailable) {
-                if (this.drawing) {
-                    this.curtain.enableDrawing();
-                } else {
-                    this.curtain.disableDrawing();
-                }
-            }
-        },
-    },
-});
-</script>
 
 <style>
 .canvasWrapper {

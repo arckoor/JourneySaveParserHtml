@@ -1,3 +1,3 @@
 export default function () {
-    return useState("curtains", () => true);
+    return useState("curtainsAvailable", () => true);
 }

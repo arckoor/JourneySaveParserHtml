@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const theme = useTheme();
-const steamLink = useSteamLink();
 
 defineProps<{
     playerLink: string;
