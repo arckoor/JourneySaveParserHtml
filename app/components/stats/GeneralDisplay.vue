@@ -12,8 +12,7 @@ const createData = () => {
     values.value = [journeyNumber, companionNumber, symbolNumber];
 };
 
-createData();
-watch(saves.get, () => createData(), { deep: true });
+watch(saves.get, () => createData(), { deep: true, immediate: true });
 </script>
 
 <template>

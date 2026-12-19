@@ -1,15 +1,9 @@
 <script setup lang="ts">
-interface Props {
-    initialValue?: boolean;
-}
-
-withDefaults(defineProps<Props>(), {
-    initialValue: false,
-});
+const checked = defineModel();
 </script>
 
 <template>
-    <div class="checkbox" @click="toggle">
+    <div class="checkbox" @click="checked = !checked">
         <svg
             class="checkbox-svg"
             viewBox="0 0 700 700"
@@ -42,31 +36,6 @@ withDefaults(defineProps<Props>(), {
         <input type="checkbox" :value="checked" />
     </div>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    emits: ["checked", "unchecked"],
-    data() {
-        return {
-            checked: this.initialValue as unknown as boolean,
-        };
-    },
-    mounted() {
-        this.$watch("checked", () => {
-            if (this.checked) {
-                this.$emit("checked");
-            } else {
-                this.$emit("unchecked");
-            }
-        });
-    },
-    methods: {
-        toggle() {
-            this.checked = !this.checked;
-        },
-    },
-});
-</script>
 
 <style scoped>
 input[type="checkbox"],

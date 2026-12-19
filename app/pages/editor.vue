@@ -1,20 +1,52 @@
 <script setup lang="ts">
-const displayDropZone = useDisplayDropZone();
+const saves = useSaves();
 const theme = useTheme();
+const displayDropZone = useDisplayDropZone();
+const editorConsent = useEditorConsent();
+
+const active = ref([0, 0, 0, 0, 0]);
+
+const returnToOverview = () => active.value.forEach((_, i, a) => (a[i] = 0));
+const download = () => {
+    // https://stackoverflow.com/a/30832210
+    const save = saves.get();
+    let file = new Blob([save.u8]);
+    let a = document.createElement("a"),
+        url = URL.createObjectURL(file);
+    a.href = url;
+    a.download = "SAVE.BIN";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    }, 0);
+};
+
+watch(
+    saves.get,
+    () => {
+        const levelData = readData(saves, "u8", offsets.levelValue);
+        if (levelData === 0) {
+            writeData(saves, "u8", offsets.levelValue, 1);
+        }
+    },
+    { deep: true, immediate: true },
+);
 </script>
 
 <template>
-    <div v-if="!consented && !displayDropZone" class="consentZone">
+    <div v-if="!editorConsent && !displayDropZone" class="consentZone">
         The editor should be used with caution.<br />
         Use common sense to not ruin the experience for other players. <br />
         Please acknowledge these responsibilities before proceeding.
-        <div class="consentButton cursorPointer" @click="setConsent">I understand.</div>
+        <div class="consentButton cursorPointer" @click="editorConsent = true">I understand.</div>
     </div>
-    <CurtainsCurtainWrapper v-if="consented && !displayDropZone">
+    <CurtainsCurtainWrapper v-if="editorConsent && !displayDropZone">
         <template #content="{ renderCallback }">
             <div class="editZone">
                 <EditorOverview
-                    :enable="setActive"
+                    :enable="(idx: number) => (active[idx] = 1)"
                     :callback="renderCallback"
                     v-if="active.every((e: number) => e === 0)"
                 />
@@ -42,62 +74,6 @@ const theme = useTheme();
         </template>
     </CurtainsCurtainWrapper>
 </template>
-
-<script lang="ts">
-export default defineComponent({
-    data() {
-        return {
-            saves: useSaves(),
-            cookie: useEditorConsent(),
-            active: [0, 0, 0, 0, 0],
-            consented: false,
-        };
-    },
-    mounted() {
-        this.$watch(this.saves.get, () => this.checkLevel(), { deep: true });
-        this.checkConsent();
-        this.checkLevel();
-    },
-    methods: {
-        setConsent() {
-            this.cookie = true;
-            this.consented = true;
-        },
-        checkConsent() {
-            if (this.cookie) {
-                this.consented = true;
-            }
-        },
-        checkLevel() {
-            const levelData = readData(this.saves, "u8", offsets.levelValue);
-            if (levelData === 0) {
-                writeData(this.saves, "u8", offsets.levelValue, 1);
-            }
-        },
-        setActive(index: number) {
-            this.active[index] = 1;
-        },
-        returnToOverview() {
-            this.active = [0, 0, 0, 0];
-        },
-        download() {
-            // https://stackoverflow.com/a/30832210
-            const save = this.saves.get();
-            let file = new Blob([save.u8]);
-            let a = document.createElement("a"),
-                url = URL.createObjectURL(file);
-            a.href = url;
-            a.download = "SAVE.BIN";
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(url);
-            }, 0);
-        },
-    },
-});
-</script>
 
 <style scoped>
 .consentZone {

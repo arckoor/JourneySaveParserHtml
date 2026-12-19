@@ -5,14 +5,14 @@ defineProps<{
     callback: () => void;
     enable: (i: number) => void;
 }>();
-const lvlNames = ["Level Select", "Robe Select", "Scarf Length Select", "Symbol Select", "CMATW"];
+const sectionNames = ["Level Select", "Robe Select", "Scarf Length Select", "Symbol Select", "CMATW"];
 </script>
 
 <template>
     <div class="container">
         <div
             :class="theme.background + ' block cursorPointer'"
-            v-for="(item, i) in lvlNames"
+            v-for="(item, i) in sectionNames"
             :key="i"
             @click="
                 () => {
