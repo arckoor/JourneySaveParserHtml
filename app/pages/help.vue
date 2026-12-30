@@ -16,9 +16,13 @@
                 <br />
                 For the other file, find your Steam install path and navigate to the "userdata" directory. <br />
                 Here you will find one or more folders (depending on how many users have signed in on this pc), each
-                named with a unique number. <br />
-                To find yours, you can use services like
-                <a href="https://steamid.io/" target="_blank">SteamID I/O</a>. <br />
+                named with the account ID of a Steam user. <br />
+                To find yours, look up your profile on <a href="https://steamid.io/" target="_blank">SteamID I/O</a> and
+                take the last number of the steamID3: [U:1:12345678] means the folder 12345678. The 17-digit steamID64
+                is not the folder name. <br />
+                The
+                <a href="https://steamvaults.org/tools/steam-folder-finder" target="_blank">Steam folder finder</a> can
+                also build the path for you from your profile and the app ID 638230 (Windows and Linux). <br />
                 Once you have found your folder, navigate to "638230/remote" and you will again find a SAVE.BIN file.
             </details>
             <details closed>
